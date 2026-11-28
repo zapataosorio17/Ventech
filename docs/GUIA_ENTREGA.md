@@ -357,6 +357,8 @@ http://localhost:5097/api/health
 
 El enlace **Acceso para empleados** abre la autenticación en modo interno. En ese modo no se ofrece registro público y, antes de redirigir, se exige uno de los roles `administrador`, `supervisor` o `empleado`. Una cuenta con rol `cliente` se cierra y recibe un mensaje de acceso denegado.
 
+En el sitio publicado, **Administrar categorías** consulta y modifica directamente la tabla `categories` de Supabase después de validar el rol interno. En desarrollo local conserva los endpoints de categorías de SQL Server.
+
 Las modificaciones del catálogo se sincronizan con Supabase. Antes de una demostración se recomienda utilizar productos de prueba y registrar el inventario inicial.
 
 ## 15. Publicación en Cloudflare Pages

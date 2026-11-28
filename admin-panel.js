@@ -498,8 +498,16 @@ var Admin = (function () {
     },
     loadCategories: async function (selected) {
       try {
-        var r = await fetch("http://localhost:5097/api/categories"),
+        var published = !/^(localhost|127\.0\.0\.1)$/i.test(location.hostname);
+        var a;
+        if (published) {
+          if (!window.VentechSupabaseCatalog)
+            throw new Error("La conexión con Supabase todavía se está preparando.");
+          a = await window.VentechSupabaseCatalog.listCategories(false);
+        } else {
+          var r = await fetch("http://localhost:5097/api/categories");
           a = await r.json();
+        }
         productCategory.innerHTML =
           '<option value="">Selecciona una categoría</option>' +
           a
@@ -522,8 +530,16 @@ var Admin = (function () {
     },
     manageCategories: async function () {
       try {
-        var r = await fetch("http://localhost:5097/api/categories"),
+        var published = !/^(localhost|127\.0\.0\.1)$/i.test(location.hostname);
+        var a;
+        if (published) {
+          if (!window.VentechSupabaseCatalog)
+            throw new Error("La conexión con Supabase todavía se está preparando.");
+          a = await window.VentechSupabaseCatalog.listCategories(true);
+        } else {
+          var r = await fetch("http://localhost:5097/api/categories");
           a = await r.json();
+        }
         categoryRows.innerHTML =
           a
             .map(function (c) {
@@ -539,13 +555,29 @@ var Admin = (function () {
             })
             .join("") || '<p class="empty">No hay categorías.</p>';
         categoryDialog.showModal();
-      } catch (_) {
-        alert("No se pudo cargar las categorías desde SQL Server.");
+      } catch (error) {
+        alert(
+          error && error.message
+            ? error.message
+            : "No se pudieron cargar las categorías.",
+        );
       }
     },
     createCategory: async function (e) {
       e.preventDefault();
       try {
+        var published = !/^(localhost|127\.0\.0\.1)$/i.test(location.hostname);
+        if (published) {
+          if (!window.VentechSupabaseCatalog)
+            throw new Error("La conexión con Supabase todavía se está preparando.");
+          var created = await window.VentechSupabaseCatalog.createCategory(
+            newCategoryName.value,
+          );
+          newCategoryName.value = "";
+          await this.loadCategories(created.name);
+          await this.manageCategories();
+          return;
+        }
         var r = await fetch("http://localhost:5097/api/categories", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -557,13 +589,25 @@ var Admin = (function () {
         newCategoryName.value = "";
         await this.loadCategories(d.name);
         await this.manageCategories();
-      } catch (_) {
-        alert("No se pudo conectar con SQL Server.");
+      } catch (error) {
+        alert(error && error.message ? error.message : "No se pudo crear la categoría.");
       }
     },
     renameCategory: async function (id) {
       var name = document.getElementById("categoryName" + id).value;
       try {
+        var published = !/^(localhost|127\.0\.0\.1)$/i.test(location.hostname);
+        if (published) {
+          if (!window.VentechSupabaseCatalog)
+            throw new Error("La conexión con Supabase todavía se está preparando.");
+          var updated = await window.VentechSupabaseCatalog.renameCategory(
+            id,
+            name,
+          );
+          await this.loadCategories(updated.name);
+          await this.manageCategories();
+          return;
+        }
         var r = await fetch("http://localhost:5097/api/categories/" + id, {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
@@ -574,8 +618,12 @@ var Admin = (function () {
           return alert(d.message || "No fue posible modificar la categoría.");
         await this.loadCategories(d.name);
         await this.manageCategories();
-      } catch (_) {
-        alert("No se pudo conectar con SQL Server.");
+      } catch (error) {
+        alert(
+          error && error.message
+            ? error.message
+            : "No se pudo modificar la categoría.",
+        );
       }
     },
     productForm: async function () {

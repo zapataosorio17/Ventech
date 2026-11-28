@@ -69,4 +69,51 @@ async function syncProducts(products = readLocalProducts()) {
   return products.length;
 }
 
-window.VentechSupabaseCatalog = { syncProducts };
+async function listCategories(includeInactive = false) {
+  await currentStaff();
+  let query = supabase.from("categories").select("id,name,active").order("name");
+  if (!includeInactive) query = query.eq("active", true);
+  const { data, error } = await query;
+  if (error) throw error;
+  return data || [];
+}
+
+async function createCategory(name) {
+  await currentStaff();
+  name = String(name || "").trim();
+  if (!name) throw new Error("Escribe el nombre de la categoría.");
+  const { data, error } = await supabase
+    .from("categories")
+    .insert({ name, active: true })
+    .select("id,name,active")
+    .single();
+  if (error) {
+    if (error.code === "23505") throw new Error("La categoría ya existe.");
+    throw error;
+  }
+  return data;
+}
+
+async function renameCategory(id, name) {
+  await currentStaff();
+  name = String(name || "").trim();
+  if (!name) throw new Error("El nombre de la categoría no puede estar vacío.");
+  const { data, error } = await supabase
+    .from("categories")
+    .update({ name })
+    .eq("id", Number(id))
+    .select("id,name,active")
+    .single();
+  if (error) {
+    if (error.code === "23505") throw new Error("La categoría ya existe.");
+    throw error;
+  }
+  return data;
+}
+
+window.VentechSupabaseCatalog = {
+  syncProducts,
+  listCategories,
+  createCategory,
+  renameCategory,
+};
