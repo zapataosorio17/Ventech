@@ -170,6 +170,24 @@ app.MapPut("/api/categories/{id:int}", async (int id, CategoryRequest request) =
     try { return await cmd.ExecuteNonQueryAsync() == 0 ? Results.NotFound() : Results.Ok(new { id, name = request.Name.Trim() }); }
     catch (SqlException) { return Results.Conflict(new { message = "Esa categoría ya existe." }); }
 });
+app.MapDelete("/api/categories/{id:int}", async (int id) =>
+{
+    await using var cn = Connection();
+    await cn.OpenAsync();
+    await using var cmd = new SqlCommand("DELETE FROM vt.Categorias WHERE CategoriaId=@id", cn);
+    cmd.Parameters.AddWithValue("@id", id);
+    try
+    {
+        return await cmd.ExecuteNonQueryAsync() == 0
+            ? Results.NotFound(new { message = "La categoría ya no existe." })
+            : Results.NoContent();
+    }
+    catch (SqlException ex) when (ex.Number == 547)
+    {
+        return Results.Conflict(new { message = "Reasigna los productos a otra categoría antes de eliminar esta." });
+    }
+});
+
 app.MapPost("/api/products/sync", async (List<ProductInput> products) =>
 {
     await using var cn = Connection();

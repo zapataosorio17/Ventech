@@ -111,9 +111,29 @@ async function renameCategory(id, name) {
   return data;
 }
 
+async function deleteCategory(id) {
+  await currentStaff();
+  const { error } = await supabase.rpc("delete_category", { p_category_id: id });
+  if (error) throw error;
+}
+
+async function listProfiles() {
+  await currentStaff();
+  const { data, error } = await supabase.rpc("admin_list_profiles");
+  if (error) {
+    if (error.code === "PGRST202") {
+      throw new Error("Falta instalar Database/16_supabase_listar_usuarios.sql en Supabase.");
+    }
+    throw error;
+  }
+  return Array.isArray(data) ? data : [];
+}
+
 window.VentechSupabaseCatalog = {
   syncProducts,
   listCategories,
   createCategory,
   renameCategory,
+  deleteCategory,
+  listProfiles,
 };

@@ -362,6 +362,10 @@ dialog::backdrop {
 }
 .category-row input {
   flex: 1;
+  min-width: 0;
+}
+.category-row .category-delete {
+  color: #a61b1b;
 }
 .scroll {
   overflow-x: auto;

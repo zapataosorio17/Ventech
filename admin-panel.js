@@ -547,14 +547,17 @@ var Admin = (function () {
                 '<div class="category-row"><input id="categoryName' +
                 c.id +
                 '" value="' +
-                esc(c.name) +
+                esc(c.name).replace(/"/g, "&quot;") +
                 '"><button class="btn alt" type="button" onclick="Admin.renameCategory(' +
                 c.id +
-                ')">Guardar</button></div>'
+                ')">Guardar</button>' +
+                '<button class="btn alt category-delete" type="button" onclick="Admin.deleteCategory(' +
+                c.id +
+                ', this)">Eliminar</button></div>'
               );
             })
             .join("") || '<p class="empty">No hay categorías.</p>';
-        categoryDialog.showModal();
+        if (!categoryDialog.open) categoryDialog.showModal();
       } catch (error) {
         alert(
           error && error.message
@@ -624,6 +627,39 @@ var Admin = (function () {
             ? error.message
             : "No se pudo modificar la categoría.",
         );
+      }
+    },
+    deleteCategory: async function (id, button) {
+      var name = document.getElementById("categoryName" + id).defaultValue;
+      var inUse = products().some(function (product) {
+        return String(product.category || "").trim().toLowerCase() === name.toLowerCase();
+      });
+      if (inUse)
+        return alert("Reasigna los productos a otra categoría antes de eliminar esta.");
+      if (!confirm('¿Eliminar la categoría "' + name + '"?')) return;
+
+      button.disabled = true;
+      try {
+        var published = !/^(localhost|127\.0\.0\.1)$/i.test(location.hostname);
+        if (published) {
+          if (!window.VentechSupabaseCatalog)
+            throw new Error("La conexión con Supabase todavía se está preparando.");
+          await window.VentechSupabaseCatalog.deleteCategory(id);
+        } else {
+          var response = await fetch("http://localhost:5097/api/categories/" + id, {
+            method: "DELETE",
+          });
+          if (!response.ok) {
+            var data = await response.json().catch(function () { return {}; });
+            throw new Error(data.message || "No se pudo eliminar la categoría.");
+          }
+        }
+        await this.loadCategories(productCategory.value);
+        await this.manageCategories();
+      } catch (error) {
+        alert(error && error.message ? error.message : "No se pudo eliminar la categoría.");
+      } finally {
+        button.disabled = false;
       }
     },
     productForm: async function () {
@@ -1065,8 +1101,9 @@ var Admin = (function () {
         );
       }
     },
-    users: function () {
-      var a = staff().concat(get("users")),
+    users: async function () {
+      var published = !/^(localhost|127\.0\.0\.1)$/i.test(location.hostname),
+        a,
         q = (userSearch ? userSearch.value : "").toLowerCase(),
         accessLabels = {
           dashboard: "Dashboard",
@@ -1077,6 +1114,32 @@ var Admin = (function () {
           reports: "Reportes",
           settings: "Configuración",
         };
+      try {
+        if (published) {
+          if (!window.VentechSupabaseCatalog)
+            throw new Error("La conexión con Supabase todavía se está preparando.");
+          a = (await window.VentechSupabaseCatalog.listProfiles()).map(function (profile) {
+            var profilePermissions = Array.isArray(profile.permissions)
+              ? profile.permissions
+              : String(profile.permissions || "").split(",").filter(Boolean);
+            return {
+              id: String(profile.id),
+              name: profile.full_name || profile.email || "Usuario",
+              email: profile.email || "Sin correo",
+              role: profile.role || "cliente",
+              access: profilePermissions.join(","),
+              enabled: profile.active !== false,
+              remote: true,
+            };
+          });
+        } else {
+          a = staff().concat(get("users"));
+        }
+      } catch (error) {
+        userRows.innerHTML = '<p class="empty">No se pudieron cargar los usuarios.</p>';
+        alert(error && error.message ? error.message : "No se pudieron cargar los usuarios desde Supabase.");
+        return;
+      }
       a = a.filter(function (x) {
         return !q || (x.name + " " + x.email).toLowerCase().indexOf(q) >= 0;
       });
@@ -1109,6 +1172,15 @@ var Admin = (function () {
               if (!permissions)
                 permissions =
                   '<span class="access-tag store-access">Tienda</span>';
+              var actions = u.remote
+                ? '<span class="notice">Perfil administrado en Supabase</span>'
+                : '<button class="btn alt" onclick="Admin.userStatus(' +
+                  u.id +
+                  ')">' +
+                  (u.enabled === false ? "Habilitar usuario" : "Inhabilitar") +
+                  '</button><button class="btn" onclick="Admin.reset(' +
+                  u.id +
+                  ')">Cambiar contraseña</button>';
               return (
                 '<article class="card user-card"><div class="user-card-head"><div class="user-identity"><span class="user-avatar">' +
                 initials +
@@ -1129,13 +1201,9 @@ var Admin = (function () {
                   : '<span class="user-active">Activo</span>') +
                 '</div></div><div class="user-permissions"><span>Permisos habilitados</span><div>' +
                 permissions +
-                '</div></div><div class="user-actions"><button class="btn alt" onclick="Admin.userStatus(' +
-                u.id +
-                ')">' +
-                (u.enabled === false ? "Habilitar usuario" : "Inhabilitar") +
-                '</button><button class="btn" onclick="Admin.reset(' +
-                u.id +
-                ')">Cambiar contraseña</button></div></article>'
+                '</div></div><div class="user-actions">' +
+                actions +
+                '</div></article>'
               );
             })
             .join("")
