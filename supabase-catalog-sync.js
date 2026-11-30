@@ -135,13 +135,19 @@ async function setProfileActive(id, active) {
     p_user_id: id,
     p_active: Boolean(active),
   });
-  if (error) throw error;
+  if (error) {
+    if (error.code === "PGRST202") throw new Error("Falta instalar Database/19_supabase_reparar_administracion_usuarios.sql en Supabase.");
+    throw error;
+  }
 }
 
 async function deleteProfile(id) {
   await currentStaff();
   const { error } = await supabase.rpc("admin_delete_user", { p_user_id: id });
-  if (error) throw error;
+  if (error) {
+    if (error.code === "PGRST202") throw new Error("Falta instalar Database/19_supabase_reparar_administracion_usuarios.sql en Supabase.");
+    throw error;
+  }
 }
 
 async function changeUserPassword(id, password) {
@@ -150,7 +156,10 @@ async function changeUserPassword(id, password) {
     p_user_id: id,
     p_new_password: password,
   });
-  if (error) throw error;
+  if (error) {
+    if (error.code === "PGRST202") throw new Error("Falta instalar Database/19_supabase_reparar_administracion_usuarios.sql en Supabase.");
+    throw error;
+  }
 }
 
 window.VentechSupabaseCatalog = {
