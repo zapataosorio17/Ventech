@@ -1,6 +1,11 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const supabase = createClient("https://yatuqlksqovgkczzumzo.supabase.co", "sb_publishable__KIj1REr4hQXJeoAlYu1lA_1tLL6yDn");
+const provisioningAuth = createClient(
+  "https://yatuqlksqovgkczzumzo.supabase.co",
+  "sb_publishable__KIj1REr4hQXJeoAlYu1lA_1tLL6yDn",
+  { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } },
+);
 const readLocalProducts = () => {
   const current = JSON.parse(localStorage.getItem("vt_products") || "[]");
   if (current.length) return current;
@@ -13,6 +18,7 @@ async function currentStaff() {
   if (!userData.user) throw new Error("Inicia sesión con una cuenta administradora.");
   const { data: profile, error } = await supabase.from("profiles").select("role,active").eq("id", userData.user.id).single();
   if (error || !profile?.active || !["administrador", "supervisor", "empleado"].includes(profile.role)) throw new Error("Tu cuenta no tiene permisos para sincronizar el catálogo.");
+  return profile;
 }
 
 async function syncProducts(products = readLocalProducts()) {
@@ -162,6 +168,29 @@ async function changeUserPassword(id, password) {
   }
 }
 
+async function createManagedUser({ fullName, email, password, role, permissions }) {
+  const staff = await currentStaff();
+  if (staff?.role !== "administrador") throw new Error("Solo un administrador puede crear usuarios.");
+  const normalizedRole = String(role || "cliente").trim().toLowerCase();
+  const { data, error } = await provisioningAuth.auth.signUp({
+    email: String(email || "").trim(),
+    password,
+    options: { data: { full_name: String(fullName || "").trim() } },
+  });
+  if (error) throw error;
+  if (!data.user) throw new Error("Supabase no devolvió la cuenta creada.");
+  const { error: configureError } = await supabase.rpc("admin_configure_new_user", {
+    p_user_id: data.user.id,
+    p_role: normalizedRole,
+    p_permissions: Array.isArray(permissions) ? permissions : [],
+  });
+  if (configureError) {
+    if (configureError.code === "PGRST202") throw new Error("Falta instalar Database/20_supabase_crear_usuarios.sql en Supabase.");
+    throw configureError;
+  }
+  return data.user;
+}
+
 window.VentechSupabaseCatalog = {
   syncProducts,
   listCategories,
@@ -172,4 +201,5 @@ window.VentechSupabaseCatalog = {
   setProfileActive,
   deleteProfile,
   changeUserPassword,
+  createManagedUser,
 };

@@ -1263,8 +1263,33 @@ var Admin = (function () {
     userForm: function () {
       userDialog.showModal();
     },
-    saveUser: function (e) {
+    saveUser: async function (e) {
       e.preventDefault();
+      var published = !/^(localhost|127\.0\.0\.1)$/i.test(location.hostname);
+      if (published) {
+        if (userPassword.value.length < 8)
+          return alert("La contraseña temporal debe tener mínimo 8 caracteres.");
+        try {
+          var permissions = String(userAccess.value || "")
+            .split(",")
+            .map(function (permission) { return permission.trim(); })
+            .filter(Boolean);
+          await window.VentechSupabaseCatalog.createManagedUser({
+            fullName: userName.value,
+            email: userEmail.value,
+            password: userPassword.value,
+            role: userRole.value,
+            permissions: userRole.value.toLowerCase() === "cliente" ? [] : permissions,
+          });
+          userDialog.close();
+          document.querySelector("#userDialog form").reset();
+          await this.users();
+          alert("Usuario creado correctamente en Supabase.");
+        } catch (error) {
+          alert(error && error.message ? error.message : "No se pudo crear el usuario.");
+        }
+        return;
+      }
       var a = staff();
       a.push({
         id: Date.now(),
