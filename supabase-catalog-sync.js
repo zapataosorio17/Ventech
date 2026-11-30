@@ -191,6 +191,12 @@ async function createManagedUser({ fullName, email, password, role, permissions 
   return data.user;
 }
 
+async function signOut() {
+  await supabase.auth.signOut();
+  localStorage.removeItem("vt_user");
+  sessionStorage.removeItem("vt_staff");
+}
+
 window.VentechSupabaseCatalog = {
   syncProducts,
   listCategories,
@@ -202,4 +208,5 @@ window.VentechSupabaseCatalog = {
   deleteProfile,
   changeUserPassword,
   createManagedUser,
+  signOut,
 };

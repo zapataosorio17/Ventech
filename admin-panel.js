@@ -199,6 +199,10 @@ var Admin = (function () {
     },
     login: function (e) {
       e.preventDefault();
+      if (!/^(localhost|127\.0\.0\.1)$/i.test(location.hostname)) {
+        location.href = "auth.html?modo=login&next=administracion.html";
+        return;
+      }
       var u = staff().find(function (x) {
         return (
           x.email === loginEmail.value &&
@@ -232,6 +236,11 @@ var Admin = (function () {
         await this.trackSession("end", u);
       }
       sessionStorage.removeItem(k + "staff");
+      if (!/^(localhost|127\.0\.0\.1)$/i.test(location.hostname) && window.VentechSupabaseCatalog) {
+        await window.VentechSupabaseCatalog.signOut();
+        location.replace("auth.html?modo=login&next=administracion.html");
+        return;
+      }
       location.reload();
     },
     show: function (name, b) {
