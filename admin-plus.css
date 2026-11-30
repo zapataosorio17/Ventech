@@ -367,6 +367,10 @@ dialog::backdrop {
 .category-row .category-delete {
   color: #a61b1b;
 }
+.user-actions .user-delete {
+  color: #a61b1b;
+  border-color: #e8aaaa;
+}
 .scroll {
   overflow-x: auto;
 }

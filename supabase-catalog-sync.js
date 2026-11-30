@@ -129,6 +129,29 @@ async function listProfiles() {
   return Array.isArray(data) ? data : [];
 }
 
+async function setProfileActive(id, active) {
+  await currentStaff();
+  const { error } = await supabase.rpc("admin_set_profile_active", {
+    p_user_id: id,
+    p_active: Boolean(active),
+  });
+  if (error) throw error;
+}
+
+async function deleteProfile(id) {
+  await currentStaff();
+  const { error } = await supabase.rpc("admin_delete_user", { p_user_id: id });
+  if (error) throw error;
+}
+
+async function sendPasswordReset(email) {
+  await currentStaff();
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: `${location.origin}/auth?recovery=1`,
+  });
+  if (error) throw error;
+}
+
 window.VentechSupabaseCatalog = {
   syncProducts,
   listCategories,
@@ -136,4 +159,7 @@ window.VentechSupabaseCatalog = {
   renameCategory,
   deleteCategory,
   listProfiles,
+  setProfileActive,
+  deleteProfile,
+  sendPasswordReset,
 };

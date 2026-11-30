@@ -1,5 +1,6 @@
 var Admin = (function () {
-  var k = "vt_";
+  var k = "vt_",
+    remoteUsers = [];
   function get(n) {
     return JSON.parse(localStorage.getItem(k + n) || "[]");
   }
@@ -1132,6 +1133,7 @@ var Admin = (function () {
               remote: true,
             };
           });
+          remoteUsers = a.slice();
         } else {
           a = staff().concat(get("users"));
         }
@@ -1172,8 +1174,18 @@ var Admin = (function () {
               if (!permissions)
                 permissions =
                   '<span class="access-tag store-access">Tienda</span>';
+              var remoteId = JSON.stringify(String(u.id));
               var actions = u.remote
-                ? '<span class="notice">Perfil administrado en Supabase</span>'
+                ? '<button class="btn alt" onclick=\'Admin.remoteUserStatus(' +
+                  remoteId +
+                  ")'>" +
+                  (u.enabled === false ? "Habilitar" : "Inhabilitar") +
+                  '</button><button class="btn" onclick=\'Admin.remotePasswordReset(' +
+                  remoteId +
+                  ")'>Enviar restablecimiento</button>" +
+                  '<button class="btn alt user-delete" onclick=\'Admin.remoteUserDelete(' +
+                  remoteId +
+                  ")'>Eliminar</button>"
                 : '<button class="btn alt" onclick="Admin.userStatus(' +
                   u.id +
                   ')">' +
@@ -1208,6 +1220,40 @@ var Admin = (function () {
             })
             .join("")
         : '<p class="empty">No hay usuarios registrados.</p>';
+    },
+    remoteUserStatus: async function (id) {
+      var user = remoteUsers.find(function (item) { return item.id === id; });
+      if (!user) return alert("No se encontró el usuario.");
+      var action = user.enabled === false ? "habilitar" : "inhabilitar";
+      if (!confirm("¿Deseas " + action + " a " + user.name + "?")) return;
+      try {
+        await window.VentechSupabaseCatalog.setProfileActive(id, user.enabled === false);
+        await this.users();
+      } catch (error) {
+        alert(error && error.message ? error.message : "No se pudo actualizar el usuario.");
+      }
+    },
+    remotePasswordReset: async function (id) {
+      var user = remoteUsers.find(function (item) { return item.id === id; });
+      if (!user) return alert("No se encontró el usuario.");
+      if (!confirm("Se enviará un enlace de restablecimiento a " + user.email + ". ¿Continuar?")) return;
+      try {
+        await window.VentechSupabaseCatalog.sendPasswordReset(user.email);
+        alert("Enlace de restablecimiento enviado. El usuario debe revisar su correo y spam.");
+      } catch (error) {
+        alert(error && error.message ? error.message : "No se pudo enviar el enlace.");
+      }
+    },
+    remoteUserDelete: async function (id) {
+      var user = remoteUsers.find(function (item) { return item.id === id; });
+      if (!user) return alert("No se encontró el usuario.");
+      if (!confirm("¿Eliminar definitivamente a " + user.name + "? Esta acción no se puede deshacer.")) return;
+      try {
+        await window.VentechSupabaseCatalog.deleteProfile(id);
+        await this.users();
+      } catch (error) {
+        alert(error && error.message ? error.message : "No se pudo eliminar el usuario.");
+      }
     },
     userForm: function () {
       userDialog.showModal();
