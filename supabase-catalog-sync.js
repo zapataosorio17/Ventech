@@ -144,10 +144,11 @@ async function deleteProfile(id) {
   if (error) throw error;
 }
 
-async function sendPasswordReset(email) {
+async function changeUserPassword(id, password) {
   await currentStaff();
-  const { error } = await supabase.auth.resetPasswordForEmail(email, {
-    redirectTo: `${location.origin}/auth?recovery=1`,
+  const { error } = await supabase.rpc("admin_change_user_password", {
+    p_user_id: id,
+    p_new_password: password,
   });
   if (error) throw error;
 }
@@ -161,5 +162,5 @@ window.VentechSupabaseCatalog = {
   listProfiles,
   setProfileActive,
   deleteProfile,
-  sendPasswordReset,
+  changeUserPassword,
 };

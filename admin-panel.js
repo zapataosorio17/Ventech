@@ -1182,7 +1182,7 @@ var Admin = (function () {
                   (u.enabled === false ? "Habilitar" : "Inhabilitar") +
                   '</button><button class="btn" onclick=\'Admin.remotePasswordReset(' +
                   remoteId +
-                  ")'>Enviar restablecimiento</button>" +
+                  ")'>Cambiar contraseña</button>" +
                   '<button class="btn alt user-delete" onclick=\'Admin.remoteUserDelete(' +
                   remoteId +
                   ")'>Eliminar</button>"
@@ -1236,12 +1236,17 @@ var Admin = (function () {
     remotePasswordReset: async function (id) {
       var user = remoteUsers.find(function (item) { return item.id === id; });
       if (!user) return alert("No se encontró el usuario.");
-      if (!confirm("Se enviará un enlace de restablecimiento a " + user.email + ". ¿Continuar?")) return;
+      var password = prompt("Escribe la nueva contraseña para " + user.name + ". Debe tener mínimo 8 caracteres.");
+      if (password === null) return;
+      if (password.length < 8) return alert("La contraseña debe tener mínimo 8 caracteres.");
+      var confirmation = prompt("Confirma la nueva contraseña para " + user.name + ".");
+      if (confirmation === null) return;
+      if (password !== confirmation) return alert("Las contraseñas no coinciden.");
       try {
-        await window.VentechSupabaseCatalog.sendPasswordReset(user.email);
-        alert("Enlace de restablecimiento enviado. El usuario debe revisar su correo y spam.");
+        await window.VentechSupabaseCatalog.changeUserPassword(id, password);
+        alert("Contraseña actualizada correctamente.");
       } catch (error) {
-        alert(error && error.message ? error.message : "No se pudo enviar el enlace.");
+        alert(error && error.message ? error.message : "No se pudo cambiar la contraseña.");
       }
     },
     remoteUserDelete: async function (id) {
