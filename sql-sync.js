@@ -31,7 +31,12 @@
       return total + Math.max(0, Number(variant.stock) || 0);
     }, 0);
     return {
-      id: Number(product.id),
+      // legacy_id es el identificador estable compartido entre el panel,
+      // SQL Server y Supabase. Usar el id interno de Supabase provoca que una
+      // edición se publique como un producto nuevo en vez de actualizarlo.
+      id: Number.isFinite(Number(product.legacy_id))
+        ? Number(product.legacy_id)
+        : Number(product.id),
       name: product.name,
       category: product.categories && product.categories.name ? product.categories.name : "Sin categoría",
       price: Number(product.price) || 0,
@@ -52,11 +57,19 @@
 
   async function hydrateSupabase() {
     var response = await fetch(
-      supabaseUrl + "/rest/v1/products?select=id,name,description,specifications,price,discount_percent,vat_percent,stock,status,capacity,available_colors,color_variants,images,featured,categories(name)&status=eq.activo&order=id.desc",
+      supabaseUrl + "/rest/v1/products?select=id,legacy_id,name,description,specifications,price,discount_percent,vat_percent,stock,status,capacity,available_colors,color_variants,images,featured,categories(name)&status=eq.activo&order=id.desc",
       { headers: { apikey: supabaseKey } },
     );
     if (!response.ok) throw new Error("No fue posible cargar el catálogo compartido.");
-    var products = (await response.json()).map(mapSupabaseProduct);
+    // Mientras se repara una base que ya contiene duplicados, conservamos la
+    // fila más reciente (la consulta llega ordenada por id descendente).
+    var seenProducts = new Set();
+    var products = (await response.json()).map(mapSupabaseProduct).filter(function (product) {
+      var key = String(product.name || "").trim().toLowerCase();
+      if (!key || seenProducts.has(key)) return false;
+      seenProducts.add(key);
+      return true;
+    });
     var localProducts = JSON.parse(localStorage.getItem("vt_products") || "[]");
     var backupProducts = JSON.parse(localStorage.getItem("vt_products_backup") || "[]");
     if (products.length) {

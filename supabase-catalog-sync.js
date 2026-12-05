@@ -25,7 +25,9 @@ async function syncProducts(products = readLocalProducts()) {
   const unique = new Map();
   products.forEach((product) => {
     const name = String(product.name || "").trim().toLowerCase();
-    if (name) unique.set(name, product);
+    // La lista remota se ordena de más reciente a más antigua. Ante datos
+    // duplicados conservamos la primera versión, que contiene la última edición.
+    if (name && !unique.has(name)) unique.set(name, product);
   });
   products = Array.from(unique.values());
   localStorage.setItem("vt_products", JSON.stringify(products));
@@ -191,6 +193,30 @@ async function createManagedUser({ fullName, email, password, role, permissions 
   return data.user;
 }
 
+async function listOrders() {
+  await currentStaff();
+  const { data, error } = await supabase.rpc("admin_list_orders");
+  if (error) {
+    if (error.code === "PGRST202") throw new Error("Falta instalar Database/21_supabase_administrar_pedidos.sql en Supabase.");
+    throw error;
+  }
+  return Array.isArray(data) ? data : [];
+}
+
+async function updateOrderStatus(id, status) {
+  await currentStaff();
+  const normalized = String(status || "").trim().toLowerCase().replace(/ /g, "_");
+  const { data, error } = await supabase.rpc("admin_update_order_status", {
+    p_order_id: Number(id),
+    p_status: normalized,
+  });
+  if (error) {
+    if (error.code === "PGRST202") throw new Error("Falta instalar Database/21_supabase_administrar_pedidos.sql en Supabase.");
+    throw error;
+  }
+  return data;
+}
+
 async function signOut() {
   await supabase.auth.signOut();
   localStorage.removeItem("vt_user");
@@ -208,5 +234,7 @@ window.VentechSupabaseCatalog = {
   deleteProfile,
   changeUserPassword,
   createManagedUser,
+  listOrders,
+  updateOrderStatus,
   signOut,
 };

@@ -278,7 +278,7 @@ var Admin = (function () {
       );
       if (name === "dashboard") this.applyAccess();
       if (name === "products" || name === "inventory") this.products();
-      if (name === "sales") this.sales();
+      if (name === "sales") this.refreshSupabaseOrders();
       if (name === "users") this.users();
       if (name === "settings") this.loadSettings();
     },
@@ -855,6 +855,39 @@ var Admin = (function () {
         this.publishCatalog(remaining, false);
       }
     },
+    refreshSupabaseOrders: async function () {
+      var published = !/^(localhost|127\.0\.0\.1)$/i.test(location.hostname);
+      if (!published) return this.sales();
+      salesRows.innerHTML = '<p class="empty">Actualizando ventas...</p>';
+      try {
+        if (!window.VentechSupabaseCatalog)
+          throw new Error("La conexión con Supabase todavía se está preparando.");
+        var remote = await window.VentechSupabaseCatalog.listOrders();
+        var statusLabels = {
+          procesando: "Procesando",
+          en_camino: "En camino",
+          entregado: "Entregado",
+          cancelado: "Cancelado",
+        };
+        set("orders", remote.map(function (order) {
+          var destination = [order.department, order.city, order.address, order.neighborhood]
+            .filter(Boolean).join(" · ");
+          return {
+            id: Number(order.id),
+            date: order.created_at,
+            status: statusLabels[order.status] || order.status,
+            total: Number(order.total) || 0,
+            address: destination,
+            email: order.customer_email || "",
+            paymentMethod: order.payment_method || "",
+            items: Array.isArray(order.items) ? order.items : [],
+          };
+        }));
+        this.sales();
+      } catch (error) {
+        salesRows.innerHTML = '<p class="empty">' + esc(error.message || "No se pudieron cargar las ventas.") + '</p>';
+      }
+    },
     sales: function () {
       var q = (saleSearch ? saleSearch.value : "").toLowerCase(),
         f = saleStatus ? saleStatus.value : "",
@@ -887,7 +920,12 @@ var Admin = (function () {
                 (o.email
                   ? "<div><span>Cliente</span><b>" + esc(o.email) + "</b></div>"
                   : "") +
-                '</div><div class="admin-sale-footer"><div class="sale-total"><span>Total de la venta</span><b>' +
+                '</div><div class="admin-sale-products"><span>Productos comprados</span><ul>' +
+                ((o.items || []).map(function (item) {
+                  return '<li><b>' + (Number(item.qty) || 0) + ' × ' + esc(item.name || "Producto") +
+                    '</b>' + (item.color ? ' · Color: ' + esc(item.color) : '') + '</li>';
+                }).join("") || '<li>Sin detalle disponible</li>') +
+                '</ul></div><div class="admin-sale-footer"><div class="sale-total"><span>Total de la venta</span><b>' +
                 money(o.total) +
                 '</b></div><div class="sale-actions"><button class="btn alt" onclick="Admin.status(' +
                 o.id +
@@ -979,6 +1017,20 @@ var Admin = (function () {
         staffUser = JSON.parse(sessionStorage.getItem(k + "staff") || "null");
       if (!order) return alert("No se encontró el pedido.");
       try {
+        var published = !/^(localhost|127\.0\.0\.1)$/i.test(location.hostname);
+        if (published) {
+          if (!window.VentechSupabaseCatalog)
+            throw new Error("La conexión con Supabase todavía se está preparando.");
+          var savedStatus = await window.VentechSupabaseCatalog.updateOrderStatus(id, next);
+          var labels = { procesando: "Procesando", en_camino: "En camino", entregado: "Entregado" };
+          order.status = labels[savedStatus] || next;
+          set("orders", orders);
+          log("Pedido #" + String(id).slice(-6) + " actualizado a " + order.status);
+          orderStatusDialog.close();
+          this.sales();
+          alert("Estado actualizado en Supabase.");
+          return;
+        }
         var response = await fetch(
           "http://localhost:5097/api/orders/" + id + "/status",
           {
